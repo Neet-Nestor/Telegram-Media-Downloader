@@ -664,7 +664,7 @@
       nativeDownload.click();
       return;
     }
-    const media = viewer.querySelector(".media-viewer-movers .media-viewer-aspecter");
+    const media = viewer.querySelector(".media-viewer-movers .media-viewer-mover");
     const videoUrl = getMediaSource(media?.querySelector("video"));
     const imageUrl = getMediaSource(media?.querySelector("img.thumbnail"));
     if (videoUrl) tel_download_video(videoUrl);
@@ -812,11 +812,11 @@
       }
     }
 
-    // All media opened are located in .media-viewer-movers > .media-viewer-aspecter
+    // All media opened are located in .media-viewer-movers > .media-viewer-mover
     const mediaContainer = document.querySelector(".media-viewer-whole");
     if (!mediaContainer) return;
     const mediaAspecter = mediaContainer.querySelector(
-      ".media-viewer-movers .media-viewer-aspecter"
+      ".media-viewer-movers .media-viewer-mover"
     );
     const mediaButtons = mediaContainer.querySelector(
       ".media-viewer-topbar .media-viewer-buttons"
