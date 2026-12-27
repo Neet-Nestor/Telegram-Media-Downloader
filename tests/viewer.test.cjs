@@ -1,11 +1,78 @@
 const { test, before, after, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
-const { launch, openPage, media } = require('./helpers.cjs');
+const { launch, openPage, media, webKViewer } = require('./helpers.cjs');
 let browser;
 let page;
 before(async () => { browser = await launch(); });
 after(async () => { await browser?.close(); });
 afterEach(async () => { await page?.close(); });
+
+async function checkDownload(selector, expectedUrl) {
+  const button = page.locator(selector);
+  assert.equal(await button.count(), 1);
+  await button.click();
+  await page.waitForFunction(() => saved.length === 1);
+  assert.deepEqual(await page.evaluate(() => requests.map(request => request.url)), [expectedUrl]);
+}
+
+test('WebK toolbar downloads the open image and follows a slide change at click time', async () => {
+  page = await openPage(browser, webKViewer(`
+    <div class="media-viewer-mover-wrapper">
+      <div class="media-viewer-mover"><video src="https://test.invalid/video.mp4"></video></div>
+    </div>
+    <div class="media-viewer-mover-wrapper is-open">
+      <div class="media-viewer-mover"><img class="thumbnail" src="https://test.invalid/photo.jpg"></div>
+    </div>`));
+  await checkDownload('.media-viewer-buttons .tel-download', 'https://test.invalid/photo.jpg');
+  await page.locator('.media-viewer-buttons .tel-download').evaluate(button => {
+    const [video, photo] = document.querySelectorAll('.media-viewer-mover-wrapper');
+    photo.classList.remove('is-open');
+    video.classList.add('is-open');
+    button.click();
+  });
+  await page.waitForFunction(() => saved.length === 2);
+  assert.deepEqual(await page.evaluate(() => requests.map(request => request.url)),
+    ['https://test.invalid/photo.jpg', 'https://test.invalid/video.mp4']);
+});
+
+test('WebK skips the outgoing slide while both wrappers are still open', async () => {
+  page = await openPage(browser, webKViewer(`
+    <div class="media-viewer-mover-wrapper is-open">
+      <div class="media-viewer-mover moving"><img class="thumbnail" src="https://test.invalid/first.jpg"></div>
+    </div>
+    <div class="media-viewer-mover-wrapper is-open">
+      <div class="media-viewer-mover center"><video src="https://test.invalid/next.mp4"></video></div>
+    </div>`));
+  await checkDownload('.media-viewer-buttons .tel-download', 'https://test.invalid/next.mp4');
+});
+
+test('WebK toolbar downloads a video from a standalone mover', async () => {
+  page = await openPage(browser, webKViewer(
+    '<div class="media-viewer-mover"><video src="https://test.invalid/video.mp4"></video></div>'
+  ));
+  await checkDownload('.media-viewer-buttons .tel-download', 'https://test.invalid/video.mp4');
+});
+
+test('WebK adds a player download button alongside the native quality menu', async () => {
+  const menu = '<button class="btn-icon quality-download-options-button-menu btn-menu-toggle" aria-haspopup="menu"></button>';
+  page = await openPage(browser, webKViewer(`
+    <div class="media-viewer-mover-wrapper is-open">
+      <div class="media-viewer-mover center">
+        <canvas class="canvas-thumbnail thumbnail media-photo"></canvas>
+        <div class="ckin__player default show-controls">
+          <video class="ckin__video" src="https://test.invalid/player.mp4"></video>
+          <div class="default__gradient-bottom ckin__controls"></div>
+          <div class="default__controls ckin__controls">
+            <div class="bottom-controls"><div class="right-controls"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>`, menu));
+  await page.evaluate(() => refresh());
+  assert.equal(await page.locator('.quality-download-options-button-menu').isVisible(), true);
+  assert.equal(await page.locator('.media-viewer-buttons .tel-download').count(), 0);
+  await checkDownload('.right-controls .tel-download', 'https://test.invalid/player.mp4');
+});
 
 test('WebK toolbar follows a replacement media node', async () => {
   page = await openPage(browser, media('<img class="thumbnail" src="https://test.invalid/first.jpg">'));
@@ -110,6 +177,17 @@ test('restoring downloads does not expose unrelated hidden actions', async () =>
     };
   });
   assert.deepEqual(result, { deleteHidden: true, downloadHidden: false });
+});
+
+test('WebA toolbar downloads the photo in the active slide', async () => {
+  page = await openPage(browser, `
+    <div id="MediaViewer">
+      <div class="MediaViewerActions"></div>
+      <div class="MediaViewerSlide--active">
+        <div class="MediaViewerContent"><div><img src="https://test.invalid/photo.jpg"></div></div>
+      </div>
+    </div>`, '/a/');
+  await checkDownload('.MediaViewerActions .tel-download', 'https://test.invalid/photo.jpg');
 });
 
 test('WebA renders separate toolbar and player buttons and follows media changes', async () => {

@@ -59,4 +59,9 @@ exports.openPage = async (browser, html = '', pathname = '/k/', options = {}) =>
   return page;
 };
 
-exports.media = content => `<div class="media-viewer-whole"><div class="media-viewer-movers"><div class="media-viewer-aspecter">${content}</div></div><div class="media-viewer-topbar"><div class="media-viewer-buttons"></div></div></div>`;
+exports.webKViewer = (movers, buttons = '') => `
+  <div class="media-viewer-whole">
+    <div class="media-viewer-topbar"><div class="media-viewer-buttons">${buttons}</div></div>
+    <div class="media-viewer-movers">${movers}</div>
+  </div>`;
+exports.media = content => exports.webKViewer(`<div class="media-viewer-aspecter">${content}</div>`);

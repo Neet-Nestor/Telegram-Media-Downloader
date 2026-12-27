@@ -4,7 +4,7 @@
 // @name:zh-CN   Telegram 受限图片视频下载器
 // @name:zh-TW   Telegram 受限圖片影片下載器
 // @name:ru      Telegram: загрузчик медиафайлов
-// @version      2.0
+// @version      2.02
 // @namespace    https://github.com/Neet-Nestor/Telegram-Media-Downloader
 // @description  Download images, GIFs, videos, and voice messages on the Telegram webapp from private channels that disable downloading and restrict saving content
 // @description:en  Download images, GIFs, videos, and voice messages on the Telegram webapp from private channels that disable downloading and restrict saving content
@@ -650,6 +650,17 @@
     return url ? { url, kind: element.audio.tagName === "AUDIO" ? "audio" : "video" } : null;
   };
 
+  const getCurrentWebKMedia = (viewer) => {
+    const movers = viewer.querySelector(".media-viewer-movers");
+    if (!movers) return null;
+    // The outgoing wrapper stays open until its moving child finishes sliding out.
+    for (const slide of movers.querySelectorAll(".media-viewer-mover-wrapper.is-open")) {
+      if (!slide.querySelector(".media-viewer-mover.moving")) return slide;
+    }
+    return movers.querySelector(".media-viewer-mover:not(.moving)") ||
+      movers.querySelector(".media-viewer-aspecter"); // Older WebK builds
+  };
+
   const downloadCurrentWebKMedia = () => {
     // The toolbar can outlive its media node. Resolve both at click time.
     const viewer = document.querySelector(".media-viewer-whole");
@@ -664,7 +675,7 @@
       nativeDownload.click();
       return;
     }
-    const media = viewer.querySelector(".media-viewer-movers .media-viewer-aspecter");
+    const media = getCurrentWebKMedia(viewer);
     const videoUrl = getMediaSource(media?.querySelector("video"));
     const imageUrl = getMediaSource(media?.querySelector("img.thumbnail"));
     if (videoUrl) tel_download_video(videoUrl);
@@ -812,16 +823,13 @@
       }
     }
 
-    // All media opened are located in .media-viewer-movers > .media-viewer-aspecter
     const mediaContainer = document.querySelector(".media-viewer-whole");
     if (!mediaContainer) return;
-    const mediaAspecter = mediaContainer.querySelector(
-      ".media-viewer-movers .media-viewer-aspecter"
-    );
+    const media = getCurrentWebKMedia(mediaContainer);
     const mediaButtons = mediaContainer.querySelector(
       ".media-viewer-topbar .media-viewer-buttons"
     );
-    if (!mediaAspecter || !mediaButtons) return;
+    if (!media || !mediaButtons) return;
 
     // Restore only identified download controls. Other hidden actions may be
     // unavailable for this media and should remain under Telegram's control.
@@ -842,56 +850,26 @@
       nativeDownloadButtons.length > 0 ||
       mediaButtons.querySelector("button.tel-download");
 
-    if (mediaAspecter.querySelector(".ckin__player")) {
-      // 1. Video player detected - Video and it has finished initial loading
-      // container > .ckin__player > video[src]
-
-      // add download button to videos
-      const controls = mediaAspecter.querySelector(
-        ".default__controls.ckin__controls"
+    if (media.querySelector(".ckin__player")) {
+      const controls = media.querySelector(
+        ".default__controls.ckin__controls .bottom-controls .right-controls"
       );
       if (controls && !controls.querySelector(".tel-download")) {
-        const brControls = controls.querySelector(
-          ".bottom-controls .right-controls"
-        );
-        const downloadButton = document.createElement("button");
-        downloadButton.className =
-          "btn-icon default__button tgico-download tel-download";
-        downloadButton.innerHTML = createWebKDownloadIcon();
-        downloadButton.setAttribute("type", "button");
-        localizeDownloadButton(downloadButton);
-        downloadButton.onclick = downloadCurrentWebKMedia;
-        brControls?.prepend(downloadButton);
+        controls.prepend(createDownloadButton(
+          "btn-icon default__button tgico-download tel-download",
+          createWebKDownloadIcon(),
+          downloadCurrentWebKMedia
+        ));
       }
     } else if (
-      mediaAspecter.querySelector("video") &&
-      !hasDownloadButton
+      !hasDownloadButton &&
+      (media.querySelector("video") || media.querySelector("img.thumbnail")?.src)
     ) {
-      // 2. Video HTML element detected, could be either GIF or unloaded video
-      // container > video[src]
-      const downloadButton = document.createElement("button");
-      downloadButton.className = "btn-icon tgico-download tel-download";
-      downloadButton.innerHTML = createWebKDownloadIcon(true);
-      downloadButton.setAttribute("type", "button");
-      localizeDownloadButton(downloadButton);
-      downloadButton.onclick = downloadCurrentWebKMedia;
-      mediaButtons.prepend(downloadButton);
-    } else if (!hasDownloadButton) {
-      // 3. Image without download button detected
-      // container > img.thumbnail
-      if (
-        !mediaAspecter.querySelector("img.thumbnail") ||
-        !mediaAspecter.querySelector("img.thumbnail").src
-      ) {
-        return;
-      }
-      const downloadButton = document.createElement("button");
-      downloadButton.className = "btn-icon tgico-download tel-download";
-      downloadButton.innerHTML = createWebKDownloadIcon(true);
-      downloadButton.setAttribute("type", "button");
-      localizeDownloadButton(downloadButton);
-      downloadButton.onclick = downloadCurrentWebKMedia;
-      mediaButtons.prepend(downloadButton);
+      mediaButtons.prepend(createDownloadButton(
+        "btn-icon tgico-download tel-download",
+        createWebKDownloadIcon(true),
+        downloadCurrentWebKMedia
+      ));
     }
   };
 
